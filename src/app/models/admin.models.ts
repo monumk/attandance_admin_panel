@@ -31,6 +31,7 @@ export interface AttendanceRecord {
   punch_out_note: string | null;
   is_late: boolean;
   late_minutes: number;
+  late_display: string;
   is_half_day: boolean;
   half_day_deduction: number;
   worked_hours: number;
@@ -62,10 +63,19 @@ export interface AdminEmployeesListResponse {
   employees: AdminEmployeeRow[];
 }
 
+export interface HolidayItem {
+  id: string;
+  holiday_date: string;
+  title: string;
+}
+
 export interface MonthlySalarySummary {
   year: number;
   month: number;
   month_name: string;
+  days_in_month: number;
+  total_holidays: number;
+  working_days_in_month: number;
   employee_code: string;
   full_name: string;
   job_role: string;
@@ -82,8 +92,11 @@ export interface MonthlySalarySummary {
   total_overtime_hours: number;
   total_worked_hours: number;
   earned_base_salary: number;
+  holiday_hours: number;
+  holiday_pay: number;
   total_half_day_deduction: number;
   total_overtime_pay: number;
   total_payment: number;
+  holidays: HolidayItem[];
   records: AttendanceRecord[];
 }

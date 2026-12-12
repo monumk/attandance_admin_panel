@@ -6,6 +6,7 @@ import {
   AdminEmployeesSummary,
   AttendanceFilter,
   AttendanceRecord,
+  HolidayItem,
   MonthlySalarySummary,
   UserProfile,
 } from './models/admin.models';
@@ -59,6 +60,16 @@ export class AppComponent implements OnInit {
   monthlyMonth = new Date().getMonth() + 1;
   monthlySummary: MonthlySalarySummary | null = null;
   loadingMonthly = false;
+
+  // Holidays Modal
+  showHolidaysModal = false;
+  holidayYear = new Date().getFullYear();
+  holidayMonth = new Date().getMonth() + 1;
+  holidaysList: HolidayItem[] = [];
+  loadingHolidays = false;
+  newHolidayDate = this.todayIso();
+  newHolidayTitle = '';
+  savingHoliday = false;
 
   constructor(private api: AdminApiService) {}
 
@@ -137,6 +148,16 @@ export class AppComponent implements OnInit {
     if (!iso) return '--:--';
     const d = new Date(iso);
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  formatLate(minutes?: number | null, lateDisplay?: string | null): string {
+    if (lateDisplay) return lateDisplay;
+    const mins = minutes || 0;
+    if (mins <= 0) return '0m';
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h}h ${m}m` : `${h}h`;
   }
 
   // --- Edit User Modal ---
@@ -312,5 +333,68 @@ export class AppComponent implements OnInit {
           this.loadingMonthly = false;
         },
       });
+  }
+
+  // --- Holidays Modal ---
+  openHolidaysModal(): void {
+    this.showHolidaysModal = true;
+    this.loadHolidays();
+  }
+
+  closeHolidaysModal(): void {
+    this.showHolidaysModal = false;
+  }
+
+  changeHolidayMonth(delta: number): void {
+    let m = this.holidayMonth + delta;
+    let y = this.holidayYear;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    this.holidayMonth = m;
+    this.holidayYear = y;
+    this.loadHolidays();
+  }
+
+  loadHolidays(): void {
+    this.loadingHolidays = true;
+    this.api.getHolidays(this.holidayYear, this.holidayMonth).subscribe({
+      next: (list) => {
+        this.holidaysList = list;
+        this.loadingHolidays = false;
+      },
+      error: () => {
+        this.loadingHolidays = false;
+      },
+    });
+  }
+
+  saveHoliday(): void {
+    if (!this.newHolidayDate || !this.newHolidayTitle.trim()) return;
+    this.savingHoliday = true;
+    this.api
+      .markHoliday(this.newHolidayDate, this.newHolidayTitle.trim())
+      .subscribe({
+        next: () => {
+          this.savingHoliday = false;
+          this.newHolidayTitle = '';
+          this.loadHolidays();
+        },
+        error: (err) => {
+          alert(err?.error?.detail || 'Could not mark holiday.');
+          this.savingHoliday = false;
+        },
+      });
+  }
+
+  removeHoliday(holidayDate: string): void {
+    this.api.deleteHoliday(holidayDate).subscribe({
+      next: () => this.loadHolidays(),
+      error: () => alert('Could not delete holiday.'),
+    });
   }
 }

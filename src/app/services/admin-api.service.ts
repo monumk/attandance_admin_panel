@@ -5,6 +5,7 @@ import {
   AdminEmployeesListResponse,
   AttendanceFilter,
   AttendanceRecord,
+  HolidayItem,
   MonthlySalarySummary,
   UserProfile,
 } from '../models/admin.models';
@@ -94,5 +95,27 @@ export class AdminApiService {
       payload,
       { headers: this.authHeaders() }
     );
+  }
+
+  getHolidays(year: number, month: number): Observable<HolidayItem[]> {
+    const params = new HttpParams().set('year', year).set('month', month);
+    return this.http.get<HolidayItem[]>(`${this.baseUrl}/holidays`, {
+      headers: this.authHeaders(),
+      params,
+    });
+  }
+
+  markHoliday(holiday_date: string, title: string): Observable<HolidayItem> {
+    return this.http.post<HolidayItem>(
+      `${this.baseUrl}/holidays`,
+      { holiday_date, title },
+      { headers: this.authHeaders() }
+    );
+  }
+
+  deleteHoliday(holidayDate: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/holidays/${holidayDate}`, {
+      headers: this.authHeaders(),
+    });
   }
 }
