@@ -1,0 +1,365 @@
+@if (!isAuthenticated) {
+  <div class="login-page">
+    <div class="login-card">
+      <div class="brand-tag">ALPINE APPARELS PVT. LTD. • FARIDABAD</div>
+      <h1>Admin Control Panel</h1>
+      <p class="subtitle">Manage employees, daily attendance filters, punch corrections &amp; payroll</p>
+
+      @if (loginError) {
+        <div class="alert-error">{{ loginError }}</div>
+      }
+
+      <form (ngSubmit)="onLogin()">
+        <label>Admin Username</label>
+        <input type="text" [(ngModel)]="loginUsername" name="username" required placeholder="admin" />
+
+        <label>Password</label>
+        <input type="password" [(ngModel)]="loginPassword" name="password" required placeholder="Enter password (default: admin123)" />
+
+        <button type="submit" class="btn-primary full" [disabled]="loggingIn">
+          {{ loggingIn ? 'Signing in...' : 'Sign In to Admin Panel' }}
+        </button>
+      </form>
+    </div>
+  </div>
+} @else {
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <span class="brand-pill">ALPINE APPARELS PVT. LTD.</span>
+        <h2>Attendance &amp; Payroll Admin Panel</h2>
+      </div>
+      <button class="btn-outline" (click)="logout()">Sign Out</button>
+    </header>
+
+    <main class="container">
+      <!-- KPI Filter Cards -->
+      <section class="kpi-grid">
+        <button
+          class="kpi-card"
+          [class.active]="activeFilter === 'all'"
+          (click)="setFilter('all')"
+        >
+          <span class="kpi-label">All Employees</span>
+          <strong class="kpi-val">{{ summary.total_employees }}</strong>
+        </button>
+
+        <button
+          class="kpi-card present"
+          [class.active]="activeFilter === 'present'"
+          (click)="setFilter('present')"
+        >
+          <span class="kpi-label">Present Today</span>
+          <strong class="kpi-val">{{ summary.present_today }}</strong>
+        </button>
+
+        <button
+          class="kpi-card absent"
+          [class.active]="activeFilter === 'absent'"
+          (click)="setFilter('absent')"
+        >
+          <span class="kpi-label">Absent Today</span>
+          <strong class="kpi-val">{{ summary.absent_today }}</strong>
+        </button>
+
+        <button
+          class="kpi-card late"
+          [class.active]="activeFilter === 'late'"
+          (click)="setFilter('late')"
+        >
+          <span class="kpi-label">Late Today (&gt;10:30 AM)</span>
+          <strong class="kpi-val">{{ summary.late_today }}</strong>
+        </button>
+
+        <button
+          class="kpi-card ontime"
+          [class.active]="activeFilter === 'on_time'"
+          (click)="setFilter('on_time')"
+        >
+          <span class="kpi-label">On Time Today</span>
+          <strong class="kpi-val">{{ summary.on_time_today }}</strong>
+        </button>
+      </section>
+
+      <!-- Toolbar -->
+      <section class="toolbar">
+        <input
+          type="text"
+          class="search-input"
+          [(ngModel)]="searchQuery"
+          (keyup.enter)="loadEmployees()"
+          placeholder="Search by name, mobile, employee code, or job role..."
+        />
+        <input
+          type="date"
+          class="date-input"
+          [(ngModel)]="selectedDate"
+          (change)="loadEmployees()"
+        />
+        <button class="btn-primary" (click)="loadEmployees()">Search / Refresh</button>
+      </section>
+
+      @if (errorMessage) {
+        <div class="alert-error">{{ errorMessage }}</div>
+      }
+
+      <!-- Employees Table -->
+      <section class="table-card">
+        @if (loading) {
+          <div class="empty-state">Loading employees...</div>
+        } @else if (employees.length === 0) {
+          <div class="empty-state">No employees match the selected filter.</div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Mobile</th>
+                  <th>Job Role</th>
+                  <th>Salary / OT</th>
+                  <th>Status ({{ selectedDate }})</th>
+                  <th>Punch In / Out</th>
+                  <th>Hours &amp; Pay</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of employees; track row.user.id) {
+                  <tr>
+                    <td>
+                      <div class="emp-cell">
+                        @if (avatarSrc(row.user); as img) {
+                          <img [src]="img" alt="Face" class="avatar" />
+                        } @else {
+                          <div class="avatar placeholder">{{ row.user.full_name.charAt(0) }}</div>
+                        }
+                        <div>
+                          <div class="emp-name">{{ row.user.full_name }}</div>
+                          <div class="emp-sub">{{ row.user.employee_code }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{{ row.user.phone }}</td>
+                    <td>
+                      <div>{{ row.user.job_role }}</div>
+                      <div class="emp-sub">{{ row.user.work_location_name || 'GPS Site' }}</div>
+                    </td>
+                    <td>
+                      <div>₹{{ row.user.monthly_salary | number:'1.0-0' }}/mo</div>
+                      <div class="emp-sub">OT: ₹{{ row.user.effective_overtime_rate }}/hr</div>
+                    </td>
+                    <td>
+                      @if (row.attendance_status === 'on_time') {
+                        <span class="badge badge-ontime">ON TIME</span>
+                      } @else if (row.attendance_status === 'late') {
+                        <span class="badge badge-late">
+                          LATE ({{ row.today_record?.late_minutes || 0 }}m • HALF DAY)
+                        </span>
+                      } @else {
+                        <span class="badge badge-absent">ABSENT</span>
+                      }
+                    </td>
+                    <td>
+                      @if (row.today_record) {
+                        <div>In: <strong>{{ formatTime(row.today_record.punch_in_time) }}</strong></div>
+                        <div>Out: <strong>{{ formatTime(row.today_record.punch_out_time) }}</strong></div>
+                      } @else {
+                        <span class="emp-sub">No punch</span>
+                      }
+                    </td>
+                    <td>
+                      @if (row.today_record) {
+                        <div>{{ row.today_record.worked_hours }}h (OT: {{ row.today_record.overtime_hours }}h)</div>
+                        <div class="pay-text">₹{{ row.today_record.daily_total_pay }}</div>
+                      } @else {
+                        <span class="emp-sub">-</span>
+                      }
+                    </td>
+                    <td>
+                      <div class="actions">
+                        <button class="btn-sm" (click)="openEditUser(row.user)">Edit User</button>
+                        <button class="btn-sm accent" (click)="openEditPunch(row.user, row.today_record)">
+                          Edit Punch
+                        </button>
+                        <button class="btn-sm ghost" (click)="openMonthly(row.user)">Monthly</button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </main>
+  </div>
+}
+
+<!-- Edit User Modal -->
+@if (editingUser) {
+  <div class="modal-backdrop" (click)="closeEditUser()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Edit Employee: {{ editingUser.full_name }}</h3>
+        <button class="close-btn" (click)="closeEditUser()">&times;</button>
+      </div>
+      <div class="modal-body grid-2">
+        <div>
+          <label>Full Name</label>
+          <input type="text" [(ngModel)]="editUserForm['full_name']" />
+        </div>
+        <div>
+          <label>Mobile Number</label>
+          <input type="text" [(ngModel)]="editUserForm['phone']" />
+        </div>
+        <div>
+          <label>Job Role</label>
+          <input type="text" [(ngModel)]="editUserForm['job_role']" />
+        </div>
+        <div>
+          <label>Monthly Salary (₹)</label>
+          <input type="number" [(ngModel)]="editUserForm['monthly_salary']" />
+        </div>
+        <div>
+          <label>Standard Hours / Day</label>
+          <input type="number" [(ngModel)]="editUserForm['standard_hours_per_day']" />
+        </div>
+        <div>
+          <label>Working Days / Month</label>
+          <input type="number" [(ngModel)]="editUserForm['working_days_per_month']" />
+        </div>
+        <div>
+          <label>Overtime Rate (₹/hr)</label>
+          <input type="number" [(ngModel)]="editUserForm['overtime_rate_per_hour']" />
+        </div>
+        <div>
+          <label>Allowed GPS Radius (m)</label>
+          <input type="number" [(ngModel)]="editUserForm['allowed_radius_meters']" />
+        </div>
+        <div class="span-2">
+          <label>Work Location Name</label>
+          <input type="text" [(ngModel)]="editUserForm['work_location_name']" />
+        </div>
+        <div>
+          <label>Work Latitude</label>
+          <input type="number" step="any" [(ngModel)]="editUserForm['work_latitude']" />
+        </div>
+        <div>
+          <label>Work Longitude</label>
+          <input type="number" step="any" [(ngModel)]="editUserForm['work_longitude']" />
+        </div>
+        <div class="span-2">
+          <label>Reset Password (leave blank to keep existing)</label>
+          <input type="password" [(ngModel)]="editUserForm['password']" placeholder="New password (optional)" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-outline dark" (click)="closeEditUser()">Cancel</button>
+        <button class="btn-primary" (click)="saveUser()" [disabled]="savingUser">
+          {{ savingUser ? 'Saving...' : 'Save Changes' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Edit Punch In/Out Modal -->
+@if (punchTargetUser) {
+  <div class="modal-backdrop" (click)="closeEditPunch()">
+    <div class="modal small" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Edit Punch: {{ punchTargetUser.full_name }}</h3>
+        <button class="close-btn" (click)="closeEditPunch()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>Date</label>
+        <input type="date" [(ngModel)]="punchWorkDate" />
+
+        <label>Punch In Time (24h, e.g. 10:00)</label>
+        <input type="time" [(ngModel)]="punchInTimeStr" />
+
+        <label>Punch Out Time (24h, optional)</label>
+        <input type="time" [(ngModel)]="punchOutTimeStr" />
+
+        <label>Admin Note</label>
+        <input type="text" [(ngModel)]="punchNote" placeholder="e.g. Corrected by Admin" />
+        <p class="hint">
+          Note: Punch-in after 10:30 AM automatically marks Half Day (50% cut); hourly &amp; overtime pay recalculate automatically.
+        </p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-outline dark" (click)="closeEditPunch()">Cancel</button>
+        <button class="btn-primary" (click)="savePunch()" [disabled]="savingPunch">
+          {{ savingPunch ? 'Updating...' : 'Save Punch Times' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Monthly Salary & Attendance Modal -->
+@if (monthlyUser) {
+  <div class="modal-backdrop" (click)="closeMonthly()">
+    <div class="modal large" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ monthlyUser.full_name }} • Monthly Attendance &amp; Salary</h3>
+        <button class="close-btn" (click)="closeMonthly()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="month-nav">
+          <button class="btn-sm" (click)="changeMonth(-1)">&lt; Prev</button>
+          <strong>
+            {{ monthlySummary ? monthlySummary.month_name + ' ' + monthlySummary.year : monthlyMonth + '/' + monthlyYear }}
+          </strong>
+          <button class="btn-sm" (click)="changeMonth(1)">Next &gt;</button>
+        </div>
+
+        @if (loadingMonthly) {
+          <div class="empty-state">Loading monthly report...</div>
+        } @else if (monthlySummary) {
+          <div class="summary-strip">
+            <div><span>Present</span><strong>{{ monthlySummary.total_present_days }}d ({{ monthlySummary.total_half_days }} half)</strong></div>
+            <div><span>Hourly Earned</span><strong>₹{{ monthlySummary.earned_base_salary | number:'1.0-2' }}</strong></div>
+            <div><span>Half-Day Cut</span><strong class="text-red">-₹{{ monthlySummary.total_half_day_deduction | number:'1.0-2' }}</strong></div>
+            <div><span>Overtime</span><strong class="text-amber">+₹{{ monthlySummary.total_overtime_pay | number:'1.0-2' }}</strong></div>
+            <div><span>Total Payment</span><strong class="text-green">₹{{ monthlySummary.total_payment | number:'1.0-2' }}</strong></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>In</th>
+                  <th>Out</th>
+                  <th>Worked</th>
+                  <th>Status</th>
+                  <th>Pay</th>
+                  <th>Edit</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of monthlySummary.records; track r.id) {
+                  <tr>
+                    <td>{{ r.work_date }}</td>
+                    <td>{{ formatTime(r.punch_in_time) }}</td>
+                    <td>{{ formatTime(r.punch_out_time) }}</td>
+                    <td>{{ r.worked_hours }}h (OT {{ r.overtime_hours }}h)</td>
+                    <td>{{ r.is_half_day ? 'HALF DAY' : r.status.toUpperCase() }}</td>
+                    <td>₹{{ r.daily_total_pay }}</td>
+                    <td>
+                      <button class="btn-sm accent" (click)="openEditPunch(monthlyUser!, r, r.work_date)">
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
