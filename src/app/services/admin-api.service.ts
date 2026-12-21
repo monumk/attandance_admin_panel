@@ -12,7 +12,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
-  readonly baseUrl = 'http://localhost:8000/api/admin';
+  readonly baseUrl = 'https://attandance-backend-sgkp.onrender.com/api/admin';
   private readonly tokenKey = 'alpine_admin_jwt';
 
   constructor(private http: HttpClient) {}
